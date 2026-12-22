@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import Lenis from 'lenis'
+import { CrystalOverlay } from './components/CrystalOverlay'
 import { ExperienceCanvas } from './components/ExperienceCanvas'
 import { HeroOverlay } from './components/HeroOverlay'
 import { Hud } from './components/Hud'
@@ -82,6 +83,7 @@ function App() {
       {/* Main scroll-driven editorial layer */}
       <main className="relative z-10">
         <HeroOverlay />
+        <CrystalOverlay />
 
         {/* 500svh scroll track mapped linearly to scrollProgress (0.0 -> 1.0) */}
         <div className="pointer-events-none h-[500svh]" aria-hidden="true">

@@ -39,6 +39,39 @@ export const EXPERIENCE_PHASES: readonly ExperiencePhase[] = [
   },
 ] as const
 
+export type CrystalChapterIndex = 0 | 1
+
+export interface CrystalChapter {
+  readonly index: CrystalChapterIndex
+  readonly code: string
+  readonly total: string
+  readonly title: string
+  readonly subtitle: string
+  readonly spec: string
+  readonly imageUrl: string
+}
+
+export const CRYSTAL_CHAPTERS: readonly CrystalChapter[] = [
+  {
+    index: 0,
+    code: '01',
+    total: '02',
+    title: 'TOURBILLON',
+    subtitle: 'Free-sprung cage · 28,800 vph',
+    spec: 'IOR 1.77 · SAPPHIRE DOME',
+    imageUrl: '/images/macro-tourbillon.webp',
+  },
+  {
+    index: 1,
+    code: '02',
+    total: '02',
+    title: 'ENGRAVING',
+    subtitle: 'Hand-beveled bridges · Grade 5 Ti',
+    spec: 'TOL ±0.002 MM · 42 JEWELS',
+    imageUrl: '/images/macro-engraving.webp',
+  },
+] as const
+
 export interface ExperienceState {
   targetScrollProgress: number
   scrollProgress: number
@@ -48,6 +81,8 @@ export interface ExperienceState {
   pointerActive: boolean
   reducedMotion: boolean
   lenis: Lenis | null
+  crystalChapter: CrystalChapterIndex
+  crystalSwitchSpin: number
 }
 
 /**
@@ -63,6 +98,29 @@ export const experienceState: ExperienceState = {
   pointerActive: false,
   reducedMotion: false,
   lenis: null,
+  crystalChapter: 0,
+  crystalSwitchSpin: 0,
+}
+
+const crystalListeners = new Set<(chapter: CrystalChapterIndex) => void>()
+
+export function setCrystalChapter(next: CrystalChapterIndex): void {
+  const prev = experienceState.crystalChapter
+  if (next === prev) return
+  experienceState.crystalChapter = next
+  experienceState.crystalSwitchSpin += next > prev ? Math.PI : -Math.PI
+  for (const listener of crystalListeners) {
+    listener(next)
+  }
+}
+
+export function subscribeCrystalChapter(
+  listener: (chapter: CrystalChapterIndex) => void,
+): () => void {
+  crystalListeners.add(listener)
+  return () => {
+    crystalListeners.delete(listener)
+  }
 }
 
 export function clamp01(value: number): number {
@@ -90,18 +148,15 @@ export function getPhaseLocalProgress(progress: number, phaseIndex: number): num
   return clamp01((progress - start) / 0.25)
 }
 
+const PHASE_TARGET_STOPS: readonly number[] = [0.0, 0.34, 0.6, 0.96] as const
+
 export function scrollToPhase(phaseIndex: number): void {
   const maxScroll = Math.max(
     0,
     document.documentElement.scrollHeight - window.innerHeight,
   )
-  const clampedIndex = Math.min(Math.max(Math.round(phaseIndex), 0), EXPERIENCE_PHASES.length - 1)
-  const targetProgress =
-    clampedIndex === 0
-      ? 0
-      : clampedIndex === EXPERIENCE_PHASES.length - 1
-        ? 1
-        : clampedIndex * 0.25 + 0.01
+  const clampedIndex = Math.min(Math.max(Math.round(phaseIndex), 0), PHASE_TARGET_STOPS.length - 1)
+  const targetProgress = PHASE_TARGET_STOPS[clampedIndex]
   const targetY = maxScroll * targetProgress
 
   if (experienceState.lenis) {

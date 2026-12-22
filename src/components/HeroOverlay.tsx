@@ -25,9 +25,8 @@ export function HeroOverlay() {
         heroEl.style.visibility = opacity < 0.01 ? 'hidden' : 'visible'
       }
 
-      // Placeholder chapter editorial overlays for Phases 2, 3, and 4
+      // Placeholder chapter editorial overlays for Phases 3 and 4
       const bands: Array<[number, number, number, number]> = [
-        [0.2, 0.31, 0.44, 0.53], // 02 MECHANISM
         [0.45, 0.55, 0.69, 0.78], // 03 PORTAL
         [0.7, 0.81, 1.05, 1.15], // 04 ANATOMY
       ]
@@ -89,8 +88,8 @@ export function HeroOverlay() {
         </div>
       </div>
 
-      {/* Phases 2-4 — Understated editorial placeholder titles */}
-      {EXPERIENCE_PHASES.slice(1).map((phase, idx) => (
+      {/* Phases 3-4 — Understated editorial placeholder titles */}
+      {EXPERIENCE_PHASES.slice(2).map((phase, idx) => (
         <div
           key={phase.code}
           ref={(node) => {
