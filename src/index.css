@@ -39,6 +39,7 @@ body {
 
 /* Legacy scrollbar fallback for browsers without scrollbar-color */
 @supports not (scrollbar-color: auto) {
+
   html,
   body {
     scrollbar-width: auto;
@@ -158,6 +159,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .calibre-drawer,
   .calibre-drawer::backdrop {
     transition-duration: 0.01ms;
@@ -166,12 +168,10 @@ body {
 
 /* Subtle architectural editorial vignette */
 .calibre-title-scrim {
-  background: radial-gradient(
-    ellipse 58% 48% at 50% 50%,
-    rgba(10, 11, 14, 0.62) 0%,
-    rgba(10, 11, 14, 0.28) 52%,
-    rgba(10, 11, 14, 0) 100%
-  );
+  background: radial-gradient(ellipse 58% 48% at 50% 50%,
+      rgba(10, 11, 14, 0.62) 0%,
+      rgba(10, 11, 14, 0.28) 52%,
+      rgba(10, 11, 14, 0) 100%);
 }
 
 
@@ -182,6 +182,7 @@ body {
 
 /* Legacy scrollbar fallback for browsers without scrollbar-color */
 @supports not (scrollbar-color: auto) {
+
   html,
   body {
     scrollbar-width: auto;
@@ -301,6 +302,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .calibre-drawer,
   .calibre-drawer::backdrop {
     transition-duration: 0.01ms;
@@ -309,10 +311,8 @@ body {
 
 /* Subtle architectural editorial vignette */
 .calibre-title-scrim {
-  background: radial-gradient(
-    ellipse 58% 48% at 50% 50%,
-    rgba(10, 11, 14, 0.62) 0%,
-    rgba(10, 11, 14, 0.28) 52%,
-    rgba(10, 11, 14, 0) 100%
-  );
+  background: radial-gradient(ellipse 58% 48% at 50% 50%,
+      rgba(10, 11, 14, 0.62) 0%,
+      rgba(10, 11, 14, 0.28) 52%,
+      rgba(10, 11, 14, 0) 100%);
 }
