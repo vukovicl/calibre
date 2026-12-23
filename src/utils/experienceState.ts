@@ -72,6 +72,48 @@ export const CRYSTAL_CHAPTERS: readonly CrystalChapter[] = [
   },
 ] as const
 
+export type AnatomyModelIndex = 0 | 1 | 2
+
+export interface AnatomyModel {
+  readonly index: AnatomyModelIndex
+  readonly code: string
+  readonly total: string
+  readonly shortLabel: string
+  readonly mobileLabel: string
+  readonly title: string
+  readonly spec: string
+}
+
+export const ANATOMY_MODELS: readonly AnatomyModel[] = [
+  {
+    index: 0,
+    code: '01',
+    total: '03',
+    shortLabel: 'CHRONOGRAPH',
+    mobileLabel: 'CHRONO',
+    title: 'The Chronograph Calibre',
+    spec: 'TRI-COMPAX DIAL · DAUPHINE HANDS',
+  },
+  {
+    index: 1,
+    code: '02',
+    total: '03',
+    shortLabel: 'TOURBILLON',
+    mobileLabel: 'TOURBILLON',
+    title: 'The Flying Tourbillon',
+    spec: '3-AXIS GIMBAL · 60-TOOTH ESCAPEMENT',
+  },
+  {
+    index: 2,
+    code: '03',
+    total: '03',
+    shortLabel: 'BALANCE WHEEL',
+    mobileLabel: 'BALANCE',
+    title: 'The Balance Wheel',
+    spec: '12 POISING WEIGHTS · BREGUET HAIRSPRING',
+  },
+] as const
+
 export interface ExperienceState {
   targetScrollProgress: number
   scrollProgress: number
@@ -83,6 +125,9 @@ export interface ExperienceState {
   lenis: Lenis | null
   crystalChapter: CrystalChapterIndex
   crystalSwitchSpin: number
+  anatomyModel: AnatomyModelIndex
+  anatomySwipeHintDismissed: boolean
+  portalRotationDeg: number
 }
 
 /**
@@ -100,6 +145,52 @@ export const experienceState: ExperienceState = {
   lenis: null,
   crystalChapter: 0,
   crystalSwitchSpin: 0,
+  anatomyModel: 0,
+  anatomySwipeHintDismissed: false,
+  portalRotationDeg: 0,
+}
+
+const swipeHintListeners = new Set<(dismissed: boolean) => void>()
+
+export function dismissAnatomySwipeHint(): void {
+  if (experienceState.anatomySwipeHintDismissed) return
+  experienceState.anatomySwipeHintDismissed = true
+  for (const listener of swipeHintListeners) {
+    listener(true)
+  }
+}
+
+export function subscribeAnatomySwipeHint(
+  listener: (dismissed: boolean) => void,
+): () => void {
+  swipeHintListeners.add(listener)
+  return () => {
+    swipeHintListeners.delete(listener)
+  }
+}
+
+const anatomyListeners = new Set<(model: AnatomyModelIndex) => void>()
+
+export function setAnatomyModel(next: AnatomyModelIndex): void {
+  if (next === experienceState.anatomyModel) return
+  experienceState.anatomyModel = next
+  for (const listener of anatomyListeners) {
+    listener(next)
+  }
+}
+
+export function stepAnatomyModel(delta: -1 | 1): void {
+  const next = (((experienceState.anatomyModel + delta) % 3) + 3) % 3
+  setAnatomyModel(next as AnatomyModelIndex)
+}
+
+export function subscribeAnatomyModel(
+  listener: (model: AnatomyModelIndex) => void,
+): () => void {
+  anatomyListeners.add(listener)
+  return () => {
+    anatomyListeners.delete(listener)
+  }
 }
 
 const crystalListeners = new Set<(chapter: CrystalChapterIndex) => void>()
@@ -148,21 +239,30 @@ export function getPhaseLocalProgress(progress: number, phaseIndex: number): num
   return clamp01((progress - start) / 0.25)
 }
 
-const PHASE_TARGET_STOPS: readonly number[] = [0.0, 0.34, 0.6, 0.96] as const
+const PHASE_TARGET_STOPS: readonly number[] = [0.0, 0.34, 0.58, 0.92] as const
 
-export function scrollToPhase(phaseIndex: number): void {
+export function easeInOutCubic(t: number): number {
+  const x = clamp01(t)
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
+}
+
+export interface ScrollToOptions {
+  duration?: number
+  easing?: (t: number) => number
+}
+
+export function scrollToProgress(targetProgress: number, options?: ScrollToOptions): void {
   const maxScroll = Math.max(
     0,
     document.documentElement.scrollHeight - window.innerHeight,
   )
-  const clampedIndex = Math.min(Math.max(Math.round(phaseIndex), 0), PHASE_TARGET_STOPS.length - 1)
-  const targetProgress = PHASE_TARGET_STOPS[clampedIndex]
-  const targetY = maxScroll * targetProgress
+  const targetY = maxScroll * clamp01(targetProgress)
 
   if (experienceState.lenis) {
     experienceState.lenis.scrollTo(targetY, {
       immediate: experienceState.reducedMotion,
-      duration: experienceState.reducedMotion ? 0 : 1.35,
+      duration: experienceState.reducedMotion ? 0 : (options?.duration ?? 1.35),
+      easing: options?.easing,
     })
     return
   }
@@ -171,4 +271,17 @@ export function scrollToPhase(phaseIndex: number): void {
     top: targetY,
     behavior: experienceState.reducedMotion ? 'auto' : 'smooth',
   })
+}
+
+export function scrollToPhase(phaseIndex: number): void {
+  const clampedIndex = Math.min(Math.max(Math.round(phaseIndex), 0), PHASE_TARGET_STOPS.length - 1)
+  const targetProgress = PHASE_TARGET_STOPS[clampedIndex]
+  const currentPhase = getPhaseIndex(experienceState.scrollProgress)
+
+  if (clampedIndex === 2 && currentPhase === 1) {
+    scrollToProgress(targetProgress, { duration: 1.8, easing: easeInOutCubic })
+    return
+  }
+
+  scrollToProgress(targetProgress)
 }

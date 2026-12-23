@@ -8,12 +8,12 @@ export const CRYSTAL_REVEAL_VERTEX_SHADER = /* glsl */ `
 `
 
 export const CRYSTAL_REVEAL_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uTexTourbillon;
-  uniform sampler2D uTexEngraving;
-  uniform sampler2D uMaskTex;
+  uniform sampler2D uTextureA;
+  uniform sampler2D uTextureB;
+  uniform sampler2D uMask;
   uniform float uChapterMix;
   uniform float uTime;
-  uniform float uSceneAlpha;
+  uniform float uOpacity;
   uniform float uReducedMotion;
   uniform float uPlaneAspect;
   uniform float uAspectA;
@@ -44,9 +44,9 @@ export const CRYSTAL_REVEAL_FRAGMENT_SHADER = /* glsl */ `
     float value = 0.0;
     float amp = 0.5;
     mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
       value += amp * valueNoise(p);
-      p = rot * p * 2.03 + vec2(17.1, 31.7);
+      p = rot * p * 2.02 + vec2(17.1, 31.7);
       amp *= 0.5;
     }
     return value;
@@ -59,85 +59,244 @@ export const CRYSTAL_REVEAL_FRAGMENT_SHADER = /* glsl */ `
     } else {
       centered.x *= planeAspect / texAspect;
     }
-    return centered + 0.5;
+    return clamp(centered + 0.5, vec2(0.002), vec2(0.998));
   }
 
   void main() {
     float motion = mix(1.0, 0.15, uReducedMotion);
     float t = uTime * motion;
 
-    vec2 uvA = coverUv(vUv, uPlaneAspect, uAspectA);
-    vec2 uvB = coverUv(vUv, uPlaneAspect, uAspectB);
+    // 1. Pure dark-gold atmospheric environment by default (0% macro photo visible)
+    vec3 edgeAnthracite = vec3(0.031, 0.035, 0.047);   // #08090C
+    vec3 centerBronze = vec3(0.114, 0.086, 0.067);     // #1D1611
 
-    vec3 texA = texture2D(uTexTourbillon, uvA).rgb;
-    vec3 texB = texture2D(uTexEngraving, uvB).rgb;
-    vec3 macroColor = mix(texA, texB, uChapterMix);
+    vec2 aspectPos = (vUv - 0.5) * vec2(uPlaneAspect, 1.0);
+    float radial = length(aspectPos);
+    float centerGlow = smoothstep(0.92, 0.06, radial);
+    vec3 envColor = mix(edgeAnthracite, centerBronze, pow(centerGlow, 1.35));
 
-    // Subtle molten shimmer impulse at midpoint of 01 <-> 02 crossfade
-    float switchPulse = sin(clamp(uChapterMix, 0.0, 1.0) * 3.14159265);
-    macroColor *= 1.0 + switchPulse * 0.28;
+    // Gentle dark drifting atmospheric depth
+    float mist = fbm(vUv * 2.8 + vec2(t * 0.035, -t * 0.025));
+    envColor += vec3(0.024, 0.017, 0.012) * (mist - 0.45) * centerGlow;
 
-    // Slow atmospheric mist in dark anthracite base
-    float mist = fbm(vec2(vUv.x * 2.8, vUv.y * 2.2) + vec2(t * 0.045, -t * 0.03));
-    vec3 obsidian = vec3(0.039, 0.043, 0.055);     // #0A0B0E
-    vec3 anthracite = vec3(0.078, 0.090, 0.122);   // #14171F
-    vec3 baseLayer = mix(obsidian, anthracite, smoothstep(0.2, 0.85, mist) * 0.65);
+    // Subtle diagonal volumetric god-ray from upper-right corner toward crystal
+    vec2 rayOrigin = vec2(0.95, 1.05);
+    vec2 rayDir = normalize(vec2(-0.62, -0.78));
+    vec2 rel = vUv - rayOrigin;
+    float along = dot(rel, rayDir);
+    float across = dot(rel, vec2(-rayDir.y, rayDir.x));
+    float rayWidth = mix(0.06, 0.36, clamp(along * 0.85, 0.0, 1.0));
+    float rayEnvelope = smoothstep(rayWidth, 0.0, abs(across));
+    float rayLength = smoothstep(-0.05, 0.18, along) * smoothstep(1.38, 0.45, along);
+    float rayStriation = 0.72 + 0.28 * sin(across * 42.0 + t * 0.22);
+    float godRay = rayEnvelope * rayLength * rayStriation;
+    envColor += vec3(0.86, 0.63, 0.38) * godRay * 0.11;
+    envColor += vec3(1.0, 0.92, 0.80) * pow(godRay, 2.2) * 0.05;
 
-    // Barely perceptible macro silhouette through the darkness
-    float macroLuma = dot(macroColor, vec3(0.299, 0.587, 0.114));
-    vec3 ghostMacro = mix(vec3(macroLuma), macroColor, 0.45) * 0.14;
-    baseLayer += ghostMacro;
+    // 2. Domain-warped flowing smoke & airy cursor reveal (0.0 strictly when idle)
+    vec2 flow = vec2(t * 0.14, -t * 0.11);
+    vec2 warp = vec2(
+      fbm(vUv * 4.5 + flow),
+      fbm(vUv * 4.5 - flow + vec2(5.2, 1.3))
+    ) - 0.5;
 
-    // Soft centered optical backlight behind the sapphire crystal so refraction
-    // gleams with warm horological detail even before the cursor sweeps across
-    vec2 aspectCentered = (vUv - 0.5) * vec2(uPlaneAspect, 1.0);
-    float centerDist = length(aspectCentered);
-    float crystalBacklight = smoothstep(0.46, 0.03, centerDist);
-    vec3 backlitMacro = macroColor * vec3(1.16, 1.03, 0.9) * 0.42;
-    baseLayer += backlitMacro * crystalBacklight;
-    baseLayer += vec3(0.831, 0.608, 0.416) * pow(crystalBacklight, 2.2) * 0.09;
+    // Calmer warp for the macro photo reveal, freer warp for airy smoke wisps
+    float revealMaskRaw = clamp(texture2D(uMask, clamp(vUv + warp * 0.025, 0.0, 1.0)).r, 0.0, 1.0);
+    float n = fbm(vUv * 5.8 + warp * 1.4 + flow);
+    float organicMask = revealMaskRaw * (0.68 + 0.64 * n);
+    float reveal = smoothstep(0.16, 0.62, organicMask);
 
-    // Cursor reveal mask perturbed with organic molten noise
-    float rawMask = texture2D(uMaskTex, vUv).r;
-    float edgeNoise = fbm(vUv * 11.0 + vec2(t * 0.28, -t * 0.22));
-    float noiseOffset = (edgeNoise - 0.42) * 0.2 * smoothstep(0.02, 0.22, rawMask);
-    float field = clamp(rawMask + noiseOffset, 0.0, 1.0);
-    float reveal = smoothstep(0.14, 0.62, field);
+    float warpedMask = clamp(texture2D(uMask, clamp(vUv + warp * 0.055, 0.0, 1.0)).r, 0.0, 1.0);
+    float smokeBand = smoothstep(0.03, 0.28, warpedMask) * (1.0 - smoothstep(0.28, 0.72, warpedMask));
 
-    // Full sharp, warmly lit macro photograph inside revealed pool
-    vec3 revealedColor = macroColor * vec3(1.16, 1.05, 0.94);
-    revealedColor += vec3(0.831, 0.608, 0.416) * 0.045 * reveal;
+    // Break density into airy wisps & fine filaments so the rim is never a solid ring
+    float coarseWisps = smoothstep(0.28, 0.78, fbm(vUv * 6.5 + warp * 2.2 - flow * 1.4));
+    float fineFilaments = smoothstep(0.32, 0.82, fbm(vUv * 14.0 - warp * 1.8 + flow * 2.1));
+    float airySmoke = smokeBand * coarseWisps * mix(0.55, 1.15, fineFilaments);
 
-    vec3 finalColor = mix(baseLayer, revealedColor, reveal);
+    // Subtle heat-air UV warp strictly within smokeBand
+    vec2 macroUv = vUv + warp * smokeBand * 0.014;
 
-    // Thin molten rose-gold edge band between dark anthracite and revealed macro
-    float edgeBand = smoothstep(0.06, 0.24, field) * (1.0 - smoothstep(0.24, 0.52, field));
-    float meltLine = pow(max(0.0, edgeBand), 1.65);
+    // Sample crossfaded macro photography (01 Tourbillon <-> 02 Engraving)
+    vec3 texA = texture2D(uTextureA, coverUv(macroUv, uPlaneAspect, uAspectA)).rgb;
+    vec3 texB = texture2D(uTextureB, coverUv(macroUv, uPlaneAspect, uAspectB)).rgb;
+    vec3 macroColor = mix(texA, texB, clamp(uChapterMix, 0.0, 1.0));
 
-    vec3 copper = vec3(0.722, 0.420, 0.263);       // #B86B43
-    vec3 roseGold = vec3(0.831, 0.608, 0.416);     // #D49B6A
-    vec3 champagne = vec3(1.0, 0.949, 0.871);      // #FFF2DE
+    // Blend pure environment and macro photography exclusively by organic reveal mask
+    vec3 finalColor = mix(envColor, macroColor * 0.88, reveal);
 
-    float emberNoise = valueNoise(vUv * 42.0 + vec2(t * 0.9, -t * 1.1));
-    vec3 edgeColor = mix(copper, roseGold, smoothstep(0.15, 0.72, edgeBand));
-    edgeColor = mix(edgeColor, champagne, smoothstep(0.45, 0.95, meltLine * (0.75 + emberNoise * 0.5)));
+    // Translucent warm bronze-gold smoke mist
+    finalColor += vec3(0.76, 0.56, 0.36) * airySmoke * 0.28;
 
-    // Fine crackling golden micro-sparks strictly along the melting contour
-    float sparkA = valueNoise(vUv * 135.0 + vec2(t * 2.4, -t * 1.9));
-    float sparkB = valueNoise(vUv * 215.0 + vec2(-t * 3.1, t * 2.1));
-    float sparks = smoothstep(0.78, 0.96, sparkA * sparkB + edgeBand * 0.16) * edgeBand * 2.6;
+    // Sparse, fine golden dust motes floating freely outside the rim
+    float sparseSparks = pow(fbm(vUv * 38.0 + warp * 3.0 - t * 0.45), 4.0) * smokeBand * 0.85;
+    finalColor += vec3(0.88, 0.67, 0.42) * sparseSparks;
 
-    finalColor += edgeColor * meltLine * 1.25;
-    finalColor += mix(roseGold, champagne, 0.72) * sparks;
+    // Protect HUD readability against blowout
+    finalColor = min(finalColor, vec3(0.88));
 
-    // Gentle transition warmth while switching 01 <-> 02
-    finalColor += mix(copper, roseGold, 0.65) * switchPulse * 0.08 * crystalBacklight;
+    gl_FragColor = vec4(finalColor, uOpacity);
+  }
+`
 
-    // Deep obsidian outer vignette
-    float vignette = smoothstep(1.12, 0.28, length((vUv - 0.5) * vec2(1.12, 1.0)));
-    finalColor = mix(obsidian, finalColor, clamp(vignette, 0.18, 1.0));
+export const CRYSTAL_GEM_VERTEX_SHADER = /* glsl */ `
+  varying vec4 vClipPos;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
 
-    gl_FragColor = vec4(finalColor, uSceneAlpha);
+  void main() {
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vViewNormal = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPosition.xyz);
+    vClipPos = projectionMatrix * mvPosition;
+    gl_Position = vClipPos;
+  }
+`
+
+export const CRYSTAL_GEM_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uTextureA;
+  uniform sampler2D uTextureB;
+  uniform float uChapterMix;
+  uniform float uTime;
+  uniform float uOpacity;
+  uniform float uViewportAspect;
+  uniform float uAspectA;
+  uniform float uAspectB;
+  uniform float uEnableChromatic;
+
+  varying vec4 vClipPos;
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  vec2 coverUv(vec2 uv, float viewportAspect, float texAspect) {
+    vec2 centered = (uv - 0.5) * 0.84;
+    if (viewportAspect > texAspect) {
+      centered.y *= texAspect / viewportAspect;
+    } else {
+      centered.x *= viewportAspect / texAspect;
+    }
+    return clamp(centered + 0.5, vec2(0.004), vec2(0.996));
+  }
+
+  vec3 sampleMacro(vec2 screenUv, float mixVal) {
+    vec3 a = texture2D(uTextureA, coverUv(screenUv, uViewportAspect, uAspectA)).rgb;
+    vec3 b = texture2D(uTextureB, coverUv(screenUv, uViewportAspect, uAspectB)).rgb;
+    return mix(a, b, mixVal);
+  }
+
+  void main() {
+    vec2 screenUv = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
+    vec3 N = normalize(vViewNormal);
+    vec3 V = normalize(vViewDir);
+    float ndotv = max(dot(N, V), 0.0);
+    float fresnel = pow(1.0 - ndotv, 2.8);
+    float mixVal = clamp(uChapterMix, 0.0, 1.0);
+
+    // Strong flat-facet normal refraction (chromatic aberration skipped on mobile for stability)
+    vec2 refractUv = screenUv + N.xy * 0.14;
+    vec3 refracted;
+    if (uEnableChromatic > 0.5) {
+      float ca = 0.011 + fresnel * 0.016;
+      vec2 offset = N.xy * ca;
+      float r = sampleMacro(refractUv + offset, mixVal).r;
+      float g = sampleMacro(refractUv, mixVal).g;
+      float b = sampleMacro(refractUv - offset, mixVal).b;
+      refracted = vec3(r, g, b);
+    } else {
+      refracted = sampleMacro(refractUv, mixVal);
+    }
+
+    // Rich, warm, crisp watch interior seen directly through the sapphire dome
+    vec3 interior = refracted * vec3(1.16, 1.06, 0.94) + vec3(0.03, 0.02, 0.012);
+
+    // Subtle crisp facet flashes from two studio lights as the crystal rotates
+    vec3 keyLightDir = normalize(vec3(0.68, 0.72, 0.58));
+    vec3 fillLightDir = normalize(vec3(-0.75, 0.15, 0.5));
+    vec3 halfKey = normalize(keyLightDir + V);
+    vec3 halfFill = normalize(fillLightDir + V);
+
+    float specKey = pow(max(dot(N, halfKey), 0.0), 44.0);
+    float specFill = pow(max(dot(N, halfFill), 0.0), 28.0);
+    float facetDiff = max(dot(N, keyLightDir), 0.0);
+
+    // Subtle per-facet sapphire body sheen
+    vec3 warmTint = vec3(1.0, 0.96, 0.92); // #fff5eb
+    vec3 goldRim = vec3(0.89, 0.69, 0.46);
+    vec3 color = interior * mix(vec3(0.88), warmTint, 0.65 + facetDiff * 0.35);
+
+    // Subtle rainbow dispersion glint along crisp grazing facet edges (desktop only)
+    if (uEnableChromatic > 0.5) {
+      vec3 prism = vec3(
+        0.5 + 0.5 * sin(N.x * 8.0 + N.y * 5.0 + uTime * 0.35),
+        0.5 + 0.5 * sin(N.x * 8.0 + N.y * 5.0 + 2.094 + uTime * 0.35),
+        0.5 + 0.5 * sin(N.x * 8.0 + N.y * 5.0 + 4.188 + uTime * 0.35)
+      );
+      color += mix(goldRim, prism, 0.28) * fresnel * 0.42;
+    }
+    color += goldRim * fresnel * mix(0.82, 0.52, uEnableChromatic);
+    color += vec3(1.0, 0.95, 0.87) * specKey * 0.92;
+    color += vec3(0.86, 0.63, 0.38) * specFill * 0.42;
+
+    // Slight crystalline depth edge darkening right before golden Fresnel highlight
+    color *= mix(0.92, 1.04, smoothstep(0.0, 0.45, ndotv));
+
+    gl_FragColor = vec4(color, uOpacity);
+  }
+`
+
+export const CRYSTAL_DUST_VERTEX_SHADER = /* glsl */ `
+  uniform float uTime;
+  uniform float uPixelRatio;
+  uniform float uReducedMotion;
+
+  attribute vec4 aSeed;
+
+  varying float vAlpha;
+  varying float vWarmth;
+
+  void main() {
+    float motion = mix(1.0, 0.12, uReducedMotion);
+    float t = uTime * motion;
+    float phase = aSeed.x * 6.28318;
+    float speed = 0.14 + aSeed.y * 0.2;
+
+    vec3 pos = position;
+    pos.x += sin(t * speed + phase) * 0.22;
+    pos.y += cos(t * speed * 0.82 + phase * 1.3) * 0.18 + sin(t * 0.08 + aSeed.z * 6.0) * 0.12;
+    pos.z += sin(t * speed * 0.6 + phase * 0.7) * 0.14;
+
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+
+    float atten = 1.0 / max(1.5, -mvPosition.z);
+    gl_PointSize = clamp((10.0 + aSeed.w * 18.0) * atten * uPixelRatio, 1.2, 12.0);
+
+    float twinkle = 0.55 + 0.45 * sin(t * (0.9 + aSeed.y * 1.4) + phase * 2.0);
+    vAlpha = twinkle * (0.18 + aSeed.w * 0.24);
+    vWarmth = aSeed.z;
+  }
+`
+
+export const CRYSTAL_DUST_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uOpacity;
+
+  varying float vAlpha;
+  varying float vWarmth;
+
+  void main() {
+    vec2 centered = gl_PointCoord - vec2(0.5);
+    float dist = length(centered);
+    if (dist > 0.5) discard;
+
+    float glow = pow(max(0.0, 1.0 - dist * 2.0), 2.4);
+    vec3 copper = vec3(0.722, 0.420, 0.263);
+    vec3 gold = vec3(0.92, 0.74, 0.52);
+    vec3 color = mix(copper, gold, vWarmth);
+
+    float alpha = glow * vAlpha * uOpacity;
+    if (alpha < 0.002) discard;
+
+    gl_FragColor = vec4(color, alpha);
   }
 `
 

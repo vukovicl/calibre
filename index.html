@@ -3,20 +3,165 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0A0B0E" />
   <meta name="color-scheme" content="dark" />
-  <title>CALIBRE — Anatomy of Mechanical Time</title>
+
+  <title>CALIBRE — Anatomy of Mechanical Time | Interactive 3D Horology by Luka Vuković</title>
+  <meta
+    name="description"
+    content="CALIBRE is an interactive 3D horology showcase exploring mechanical watchmaking across four chapters: a live GPGPU particle clock, sapphire crystal tourbillon optics, a concentric escapement portal, and morphing particle sculptures."
+  />
+  <meta
+    name="keywords"
+    content="CALIBRE, horology, mechanical watch, tourbillon, chronograph, balance wheel, interactive 3D, WebGL, React Three Fiber, GPGPU particles, Three.js, Luka Vuković"
+  />
+  <meta name="author" content="Luka Vuković" />
+  <meta name="creator" content="Luka Vuković" />
+  <meta
+    name="robots"
+    content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+  />
+  <link rel="canonical" href="https://calibre.lvukovic.com/" />
+  <link rel="author" href="https://lvukovic.com/" />
+
+  <!-- Icons & Web App Manifest -->
+  <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="CALIBRE" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://calibre.lvukovic.com/" />
+  <meta property="og:site_name" content="CALIBRE" />
+  <meta property="og:locale" content="en_US" />
+  <meta
+    property="og:title"
+    content="CALIBRE — Anatomy of Mechanical Time"
+  />
+  <meta
+    property="og:description"
+    content="An interactive 3D horology experience by Luka Vuković: blueprint gallery, live GPGPU particle clock, sapphire crystal refraction, concentric escapement portal, and morphing calibre anatomy."
+  />
+  <meta property="og:image" content="https://calibre.lvukovic.com/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1344" />
+  <meta property="og:image:height" content="756" />
+  <meta
+    property="og:image:alt"
+    content="CALIBRE — Anatomy of Mechanical Time interactive 3D horology showcase"
+  />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://calibre.lvukovic.com/" />
+  <meta name="twitter:title" content="CALIBRE — Anatomy of Mechanical Time" />
+  <meta
+    name="twitter:description"
+    content="Interactive 3D horology showcase by Luka Vuković exploring mechanical timekeeping through WebGL, custom shaders, and GPGPU particle physics."
+  />
+  <meta name="twitter:image" content="https://calibre.lvukovic.com/og-image.jpg" />
+  <meta
+    name="twitter:image:alt"
+    content="CALIBRE — Anatomy of Mechanical Time interactive 3D horology showcase"
+  />
+
+  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;1,400;1,600&family=JetBrains+Mono:wght@300;400&display=swap"
-    rel="stylesheet" />
+    rel="stylesheet"
+  />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://calibre.lvukovic.com/#website",
+          "url": "https://calibre.lvukovic.com/",
+          "name": "CALIBRE — Anatomy of Mechanical Time",
+          "description": "Interactive 3D horology showcase crafted by Luka Vuković.",
+          "inLanguage": "en",
+          "publisher": { "@id": "https://lvukovic.com/#person" },
+          "author": { "@id": "https://lvukovic.com/#person" }
+        },
+        {
+          "@type": "Person",
+          "@id": "https://lvukovic.com/#person",
+          "name": "Luka Vuković",
+          "url": "https://lvukovic.com",
+          "jobTitle": "Full-Stack & Creative WebGL Developer",
+          "knowsAbout": [
+            "WebGL",
+            "Three.js",
+            "React Three Fiber",
+            "GLSL Shaders",
+            "GPGPU Particle Physics",
+            "React",
+            "TypeScript",
+            "Web Audio API",
+            "Creative Development"
+          ]
+        },
+        {
+          "@type": ["WebApplication", "CreativeWork"],
+          "@id": "https://calibre.lvukovic.com/#app",
+          "name": "CALIBRE — Anatomy of Mechanical Time",
+          "url": "https://calibre.lvukovic.com/",
+          "image": "https://calibre.lvukovic.com/og-image.jpg",
+          "applicationCategory": "MultimediaApplication",
+          "operatingSystem": "Web Browser (Desktop & Mobile)",
+          "browserRequirements": "Requires WebGL and JavaScript.",
+          "inLanguage": "en",
+          "isAccessibleForFree": true,
+          "description": "An interactive 3D WebGL horology showcase exploring mechanical watchmaking across four chapters: a blueprint gallery with a live GPGPU particle clock, a faceted sapphire crystal optical window with cursor reveal, a concentric escapement gear portal, and morphing GPGPU particle sculptures of the Chronograph Calibre, Flying Tourbillon, and Balance Wheel.",
+          "keywords": "3D WebGL portfolio, React Three Fiber, Three.js horology showcase, GLSL custom shaders, GPGPU particle simulation, Web Audio API",
+          "featureList": [
+            "Live GPGPU digital particle clock (HH:MM:SS) with fixed character slots",
+            "Faceted sapphire crystal refraction shader with domain-warped cursor reveal smoke",
+            "Procedural 3D escapement gear portal with brushed metal textures and InstancedMesh rubies and screws",
+            "GPGPU ping-pong FBO particle physics with containment cylinder collision and morphing sculptures",
+            "Procedural Web Audio API synthesis and Portal-gated scroll gear foley with zero external audio files",
+            "Responsive mobile WebGL optimization with HalfFloat FBOs and passive touch swipe interactions"
+          ],
+          "isPartOf": { "@id": "https://calibre.lvukovic.com/#website" },
+          "creator": { "@id": "https://lvukovic.com/#person" },
+          "author": { "@id": "https://lvukovic.com/#person" }
+        }
+      ]
+    }
+  </script>
 </head>
 
 <body>
   <div id="root"></div>
+
+  <noscript>
+    <main>
+      <h1>CALIBRE — Anatomy of Mechanical Time</h1>
+      <p>
+        An interactive 3D horology showcase by
+        <a href="https://lvukovic.com/">Luka Vuković</a>. Please enable JavaScript and WebGL to
+        explore all four chapters:
+      </p>
+      <ol>
+        <li>01 INTRO — Blueprint Gallery &amp; Live GPGPU Particle Clock</li>
+        <li>02 MECHANISM — Faceted Sapphire Crystal Tourbillon &amp; Engraving Reveal</li>
+        <li>03 PORTAL — Concentric Haute Horlogerie Escapement Tunnel</li>
+        <li>04 ANATOMY — Chronograph Calibre, Flying Tourbillon &amp; Balance Wheel in GPGPU Particles</li>
+      </ol>
+      <p><a href="https://lvukovic.com/">Back to Luka Vuković portfolio</a></p>
+    </main>
+  </noscript>
+
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

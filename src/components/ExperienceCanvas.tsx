@@ -1,30 +1,62 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
+import { BlendFunction } from 'postprocessing'
 import * as THREE from 'three'
 import { CrystalScene } from '../scenes/CrystalScene'
 import { HeroScene } from '../scenes/HeroScene'
 import { ParticlesScene } from '../scenes/ParticlesScene'
 import { PortalScene } from '../scenes/PortalScene'
-import { experienceState } from '../utils/experienceState'
+import { audioEngine } from '../utils/audio'
+import { useDeviceProfile } from '../utils/device'
+import { experienceState, smoothstep } from '../utils/experienceState'
 
 function SceneRig() {
   const { camera } = useThree()
   const lookTarget = useRef(new THREE.Vector3(0, 0, -0.6))
+  const prevScrollProgressRef = useRef<number | null>(null)
+  const smoothedScrollVelRef = useRef(0)
+
+  useEffect(() => {
+    return () => {
+      audioEngine.updateScrollGears(0, 0, 0)
+    }
+  }, [])
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
 
-    // Smooth global scrollProgress & pointer damping (frame-rate independent)
-    const scrollDamp = experienceState.reducedMotion ? 16 : 6
+    // Frame-rate-independent lerp damping (~0.06 at 60fps) for silky smoothScrollProgress
+    const lerpAlpha = experienceState.reducedMotion ? 1 : 1 - Math.pow(1 - 0.06, delta * 60)
     const pointerDamp = experienceState.reducedMotion ? 12 : 4.5
 
-    experienceState.scrollProgress = THREE.MathUtils.damp(
+    experienceState.scrollProgress = THREE.MathUtils.lerp(
       experienceState.scrollProgress,
       experienceState.targetScrollProgress,
-      scrollDamp,
+      lerpAlpha,
+    )
+
+    const sp = experienceState.scrollProgress
+
+    // Mechanical winding-gear scroll audio (micro ratchet clicks + subtle whir + Portal depth)
+    if (prevScrollProgressRef.current === null) {
+      prevScrollProgressRef.current = sp
+    }
+    const scrollDelta = Math.abs(sp - prevScrollProgressRef.current)
+    prevScrollProgressRef.current = sp
+    const instantVelNorm = Math.min(1, scrollDelta / Math.max(0.004, delta * 0.42))
+    smoothedScrollVelRef.current = THREE.MathUtils.damp(
+      smoothedScrollVelRef.current,
+      instantVelNorm,
+      instantVelNorm > smoothedScrollVelRef.current ? 14 : 7,
       delta,
     )
+    // Strict gate: scroll gear audio plays EXCLUSIVELY inside Section 3 (Portal)
+    const portalAudioGate =
+      smoothstep(0.48, 0.53, sp) *
+      (1 - smoothstep(0.71, 0.76, sp))
+    audioEngine.updateScrollGears(scrollDelta, smoothedScrollVelRef.current, portalAudioGate)
 
     experienceState.dampedPointer.x = THREE.MathUtils.damp(
       experienceState.dampedPointer.x,
@@ -39,10 +71,18 @@ function SceneRig() {
       delta,
     )
 
-    const sp = experienceState.scrollProgress
-    // Camera travels smoothly along -Z across all 4 phases (0.0 -> 1.0)
-    const targetZ = 8.0 - sp * 9.5
-    const parallaxScale = experienceState.reducedMotion ? 0.15 : 1.0
+    // Single C1-continuous camera Z-trajectory across all 4 phases (zero kinks/branches):
+    //   sp = 0.00 ->  8.00  (Hero gallery)
+    //   sp = 0.34 ->  4.77  (Crystal macro)
+    //   sp = 0.50 ->  3.25  (Dive into sapphire)
+    //   sp = 0.58 -> -1.83  (Portal entrance framing all 8 layers)
+    //   sp = 0.75 -> -20.23 (Portal core flash)
+    //   sp = 0.92 -> -22.54 (Phase 4 Anatomy)
+    const portalFly = THREE.MathUtils.smoothstep(sp, 0.5, 0.78)
+    const targetZ = 8.0 - sp * 9.5 - 21.8 * portalFly
+
+    const portalTighten = 1 - smoothstep(0.55, 0.75, sp) * 0.55
+    const parallaxScale = (experienceState.reducedMotion ? 0.15 : 1.0) * portalTighten
     const targetX = experienceState.dampedPointer.x * 0.58 * parallaxScale
     const targetY = experienceState.dampedPointer.y * 0.34 * parallaxScale
 
@@ -62,10 +102,12 @@ function SceneRig() {
 }
 
 export function ExperienceCanvas() {
+  const device = useDeviceProfile()
+
   return (
-    <div className="fixed inset-0 z-0 bg-obsidian" aria-hidden="true">
+    <div className="fixed inset-x-0 top-0 z-0 h-[100dvh] bg-obsidian" aria-hidden="true">
       <Canvas
-        dpr={[1, 2]}
+        dpr={device.dpr}
         camera={{ position: [0, 0, 8], fov: 42, near: 0.1, far: 45 }}
         gl={{
           antialias: true,
@@ -75,7 +117,7 @@ export function ExperienceCanvas() {
         }}
       >
         <color attach="background" args={['#0A0B0E']} />
-        <fog attach="fog" args={['#0A0B0E', 7.5, 19.5]} />
+        <fog attach="fog" args={['#0A0B0E', 9.0, 28]} />
 
         {/* Studio reflection environment for brushed rose-gold & titanium metals */}
         <Environment resolution={256} frames={1}>
@@ -126,6 +168,19 @@ export function ExperienceCanvas() {
         <CrystalScene />
         <PortalScene />
         <ParticlesScene />
+
+        {/* Subtle cinematic post-processing tuned for 60+ FPS */}
+        <EffectComposer multisampling={0} frameBufferType={THREE.HalfFloatType}>
+          <Bloom
+            mipmapBlur
+            levels={device.isMobile ? 4 : 8}
+            luminanceThreshold={0.75}
+            luminanceSmoothing={0.22}
+            intensity={0.45}
+          />
+          <Noise opacity={0.035} blendFunction={BlendFunction.SOFT_LIGHT} />
+          <Vignette eskil={false} offset={0.22} darkness={0.58} />
+        </EffectComposer>
       </Canvas>
     </div>
   )

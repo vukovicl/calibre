@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://calibre.lvukovic.com/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://calibre.lvukovic.com/og-image.jpg</image:loc>
+      <image:title>CALIBRE — Anatomy of Mechanical Time</image:title>
+      <image:caption>Interactive 3D horology showcase by Luka Vuković</image:caption>
+    </image:image>
+  </url>
+</urlset>

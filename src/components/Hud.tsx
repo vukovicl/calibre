@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowUpRight, Menu, Volume2, VolumeX, X } from 'lucide-react'
-import { createAmbientSound, type AmbientSoundController } from '../utils/ambientSound'
+import { audioEngine } from '../utils/audio'
+import { getPortfolioUrl } from '../utils/deviceQuality'
 import {
   EXPERIENCE_PHASES,
   experienceState,
@@ -10,22 +11,20 @@ import {
 
 export function Hud() {
   const [activePhase, setActivePhase] = useState<number>(0)
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false)
+  const [soundPlaying, setSoundPlaying] = useState<boolean>(() => audioEngine.getIsPlaying())
   const [menuOpen, setMenuOpen] = useState<boolean>(false)
+  const [portfolioUrl] = useState<string>(() => getPortfolioUrl())
+
+  useEffect(() => {
+    const unsubscribe = audioEngine.subscribe(setSoundPlaying)
+    audioEngine.initAutoUnlock()
+    return unsubscribe
+  }, [])
 
   const progressBarRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
-  const soundRef = useRef<AmbientSoundController | null>(null)
   const activePhaseRef = useRef<number>(0)
-
-  useEffect(() => {
-    soundRef.current = createAmbientSound()
-    return () => {
-      soundRef.current?.dispose()
-      soundRef.current = null
-    }
-  }, [])
 
   // Drive hairline progress bar via transform and only update React state on phase change
   useEffect(() => {
@@ -50,19 +49,14 @@ export function Hud() {
     return () => window.cancelAnimationFrame(rafId)
   }, [])
 
-  const toggleSound = useCallback(async () => {
-    const next = !soundEnabled
-    setSoundEnabled(next)
-    try {
-      await soundRef.current?.setEnabled(next)
-    } catch {
-      setSoundEnabled(false)
-    }
-  }, [soundEnabled])
+  const toggleSound = useCallback(() => {
+    audioEngine.toggle()
+  }, [])
 
   const openMenu = useCallback(() => {
     const dialog = dialogRef.current
     if (!dialog || dialog.open) return
+    audioEngine.playClick()
     dialog.showModal()
     setMenuOpen(true)
   }, [])
@@ -70,6 +64,7 @@ export function Hud() {
   const closeMenu = useCallback(() => {
     const dialog = dialogRef.current
     if (!dialog || !dialog.open) return
+    audioEngine.playClick()
     dialog.close()
     setMenuOpen(false)
   }, [])
@@ -85,6 +80,7 @@ export function Hud() {
 
   const handleNavigatePhase = useCallback(
     (phaseIndex: number) => {
+      audioEngine.playClick()
       closeMenu()
       scrollToPhase(phaseIndex)
     },
@@ -93,9 +89,12 @@ export function Hud() {
 
   return (
     <>
-      <div className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-5 sm:p-8 md:p-10">
+      <div className="calibre-hud-safe fixed inset-x-0 top-0 z-30 h-[100dvh] pointer-events-none flex flex-col justify-between px-4 sm:px-8 md:px-10">
         {/* Top Minimalist Bar */}
-        <header className="flex items-center justify-between gap-4">
+        <header
+          className="flex items-center justify-between gap-4"
+          style={{ textShadow: '0 2px 16px rgba(10, 11, 14, 0.95)' }}
+        >
           <div className="flex items-baseline gap-5">
             <button
               type="button"
@@ -104,7 +103,7 @@ export function Hud() {
             >
               CALIBRE
             </button>
-            <span className="hidden font-mono text-[10px] tracking-[0.24em] text-ivory/40 md:inline">
+            <span className="hidden font-mono text-[10px] tracking-[0.24em] text-ivory/40 sm:inline">
               46°12&apos;N · 06°08&apos;E
             </span>
           </div>
@@ -112,11 +111,12 @@ export function Hud() {
           <div className="pointer-events-auto flex items-center gap-2 sm:gap-4">
             <button
               type="button"
-              onClick={() => void toggleSound()}
-              aria-pressed={soundEnabled}
+              data-sound-toggle="true"
+              onClick={toggleSound}
+              aria-pressed={soundPlaying}
               className="group inline-flex min-h-[32px] cursor-pointer items-center gap-2 border border-transparent px-2.5 py-1.5 font-mono text-[11px] tracking-[0.2em] text-ivory/80 uppercase transition-colors duration-200 hover:border-rosegold/30 hover:text-ivory"
             >
-              {soundEnabled ? (
+              {soundPlaying ? (
                 <Volume2 className="h-3.5 w-3.5 text-rosegold" aria-hidden="true" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-ivory/60 group-hover:text-rosegold" aria-hidden="true" />
@@ -124,7 +124,7 @@ export function Hud() {
               <span className="hidden sm:inline">Sound</span>
               <span
                 className={`h-1.5 w-1.5 rounded-full transition-colors duration-200 ${
-                  soundEnabled ? 'bg-rosegold shadow-[0_0_8px_#D49B6A]' : 'bg-ivory/25'
+                  soundPlaying ? 'bg-rosegold shadow-[0_0_8px_#D49B6A]' : 'bg-ivory/25'
                 }`}
                 aria-hidden="true"
               />
@@ -145,36 +145,58 @@ export function Hud() {
           </div>
         </header>
 
-        {/* Bottom 4-Phase Progress Indicator */}
-        <nav aria-label="Experience chapters" className="mx-auto w-full max-w-4xl">
-          <div className="mb-2.5 grid grid-cols-4 gap-2 sm:gap-4">
-            {EXPERIENCE_PHASES.map((phase, index) => {
-              const isActive = activePhase === index
-              return (
-                <button
-                  key={phase.code}
-                  type="button"
-                  onClick={() => scrollToPhase(index)}
-                  aria-current={isActive ? 'step' : undefined}
-                  className={`pointer-events-auto flex min-h-[28px] cursor-pointer items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.18em] uppercase transition-colors duration-200 sm:justify-start sm:text-[10px] sm:tracking-[0.22em] ${
-                    isActive ? 'text-rosegold' : 'text-ivory/48 hover:text-ivory/90'
-                  }`}
-                >
-                  <span className={isActive ? 'text-rosegold' : 'text-ivory/35'}>{phase.code}</span>
-                  <span className="hidden sm:inline">{phase.label}</span>
-                </button>
-              )
-            })}
-          </div>
+        {/* Bottom 4-Phase Progress Indicator + discreet Portfolio return link */}
+        <div className="relative flex w-full flex-col items-center sm:flex-row sm:items-end sm:justify-center">
+          {/* Discreet floating link back to main portfolio domain (above bar on mobile, right-corner on >= sm) */}
+          <a
+            href={portfolioUrl}
+            rel="noopener"
+            aria-label="Back to Luka Vuković portfolio"
+            onClick={() => audioEngine.playClick()}
+            style={{ textShadow: '0 2px 16px rgba(10, 11, 14, 0.95)' }}
+            className="pointer-events-auto mb-2 inline-flex min-h-[30px] self-end items-center gap-1.5 border border-ivory/15 bg-obsidian/65 px-3 py-1 font-mono text-[10px] tracking-[0.18em] text-ivory/75 uppercase backdrop-blur-sm transition-colors duration-200 hover:border-rosegold/55 hover:text-rosegold sm:mb-0 sm:self-auto sm:absolute sm:right-0 sm:bottom-0"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Portfolio</span>
+          </a>
 
-          <div className="relative h-px w-full overflow-hidden bg-ivory/15" aria-hidden="true">
-            <div
-              ref={progressBarRef}
-              className="h-full w-full origin-left bg-gradient-to-r from-copper via-rosegold to-ivory will-change-transform"
-              style={{ transform: 'scaleX(0.012)' }}
-            />
-          </div>
-        </nav>
+          <nav
+            aria-label="Experience chapters"
+            className="w-full max-w-xl sm:pr-28 md:pr-0 lg:max-w-2xl xl:max-w-3xl"
+            style={{ textShadow: '0 2px 16px rgba(10, 11, 14, 0.95)' }}
+          >
+            <div className="mb-2.5 flex items-center justify-between gap-1 sm:grid sm:grid-cols-4 sm:gap-4">
+              {EXPERIENCE_PHASES.map((phase, index) => {
+                const isActive = activePhase === index
+                return (
+                  <button
+                    key={phase.code}
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playClick()
+                      scrollToPhase(index)
+                    }}
+                    aria-current={isActive ? 'step' : undefined}
+                    className={`pointer-events-auto flex min-h-[28px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] uppercase transition-colors duration-200 sm:justify-start sm:text-[10px] sm:tracking-[0.22em] ${
+                      isActive ? 'text-rosegold' : 'text-ivory/48 hover:text-ivory/90'
+                    }`}
+                  >
+                    <span className={isActive ? 'text-rosegold' : 'text-ivory/35'}>{phase.code}</span>
+                    <span className={isActive ? 'inline' : 'hidden sm:inline'}>{phase.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="relative h-px w-full overflow-hidden bg-ivory/15" aria-hidden="true">
+              <div
+                ref={progressBarRef}
+                className="h-full w-full origin-left bg-gradient-to-r from-copper via-rosegold to-ivory will-change-transform"
+                style={{ transform: 'scaleX(0.012)' }}
+              />
+            </div>
+          </nav>
+        </div>
       </div>
 
       {/* Native top-layer navigation drawer */}
@@ -257,16 +279,17 @@ export function Hud() {
               </span>
               <button
                 type="button"
-                onClick={() => void toggleSound()}
-                aria-pressed={soundEnabled}
+                data-sound-toggle="true"
+                onClick={toggleSound}
+                aria-pressed={soundPlaying}
                 className="inline-flex min-h-[30px] cursor-pointer items-center gap-2 border border-rosegold/30 px-3 py-1 font-mono text-[10px] tracking-[0.2em] text-ivory/90 uppercase transition-colors duration-200 hover:border-rosegold hover:text-rosegold"
               >
-                {soundEnabled ? (
+                {soundPlaying ? (
                   <Volume2 className="h-3.5 w-3.5 text-rosegold" aria-hidden="true" />
                 ) : (
                   <VolumeX className="h-3.5 w-3.5 text-ivory/55" aria-hidden="true" />
                 )}
-                <span>{soundEnabled ? 'On' : 'Off'}</span>
+                <span>{soundPlaying ? 'On' : 'Off'}</span>
               </button>
             </div>
 

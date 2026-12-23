@@ -1,0 +1,30 @@
+# CALIBRE — Anatomy of Mechanical Time
+
+> CALIBRE is an interactive 3D WebGL horology showcase and technical portfolio demonstrator built as a four-chapter scroll-driven experience in React Three Fiber, custom GLSL shaders, GPGPU particle physics, and procedural Web Audio API synthesis.
+
+## Author & Context
+
+- **Creator:** Luka Vuković ([https://lvukovic.com/](https://lvukovic.com/))
+- **Role:** Full-Stack & Creative WebGL Developer
+- **Purpose:** Technical portfolio showcase demonstrating real-time WebGL graphics, custom GLSL shader engineering, GPU-accelerated particle simulations, procedural geometry, and zero-asset Web Audio API synthesis.
+
+## Interactive Architecture (4 Chapters)
+
+- **01 INTRO — Blueprint Gallery & Live Particle Clock:** A 3D gallery of floating technical watch blueprint frames surrounding a live local-time digital clock (`HH:MM:SS`) rendered with GPGPU ping-pong particle physics (6,400 particles on desktop / 2,304 on mobile) using 8 fixed character slots so hours and minutes remain stationary while seconds morph smoothly.
+- **02 MECHANISM — Sapphire Crystal Optical Window:** Two switchable macro horology chapters (`Tourbillon` and `Engraving`) viewed through a procedural flat-faceted sapphire crystal using a custom refraction and chromatic aberration shader, paired with a domain-warped FBM smoke cursor-reveal backdrop that fades back cleanly to dark anthracite.
+- **03 PORTAL — Concentric Escapement Tunnel:** Eight counter-rotating procedural haute horlogerie extruded gear layers with brushed-metal roughness/bump maps, a *Côtes de Genève* mainplate, flanking shadow-lit satellite gears, astrolabe grid lines, `InstancedMesh` bezel ticks, blued-steel and gold slotted screws, synthetic ruby jewel chatons, and scroll-gated mechanical gear audio.
+- **04 ANATOMY — GPGPU Particle Sculptures:** A real-time GPGPU ping-pong FBO particle simulation (25,600 particles on desktop / 9,216 on mobile) that morphs cleanly between three normalized procedural watch sculptures (`Chronograph`, `Tourbillon`, `Balance Wheel`) with velocity-gated cursor/touch impulses, curl-noise wake ribbons, containment cylinder collision physics, energy-driven incandescent shading, and a 38° volumetric god-ray stage.
+
+## Technical Stack & Engineering Highlights
+
+- **Frontend:** Vite, React, TypeScript, Tailwind CSS v4
+- **3D & Motion:** Three.js, React Three Fiber, `@react-three/drei`, `@react-three/postprocessing`, GSAP, Lenis smooth scroll
+- **Shaders & Physics:** Custom GLSL vertex/fragment shaders, GPGPU ping-pong FBO simulation (`FloatType` / `HalfFloatType` fallback for universal iOS Safari compatibility), procedural `ExtrudeGeometry` gears, `InstancedMesh` horological hardware
+- **Audio:** Deterministic singleton procedural Web Audio API synthesizer (`0` external audio files) with ambient drone, 4 Hz mechanical tick-tock, Portal-gated scroll gear foley, cursor-driven granular metallic dust shimmer, and HMR-safe `destroy()` cleanup
+- **Performance & Responsive Design:** Adaptive pixel ratio (`dpr`), reduced mobile particle budgets and Bloom levels, portrait camera framing, `100dvh` safe-area HUD, and passive horizontal-swipe touch interactions that preserve vertical scrolling
+
+## Links
+
+- [Live Demo](https://calibre.lvukovic.com/)
+- [Luka Vuković Portfolio](https://lvukovic.com/)
+- [Sitemap](https://calibre.lvukovic.com/sitemap.xml)
